@@ -4,7 +4,8 @@ from datetime import date
 from contextlib import contextmanager
 from html import escape
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
+from urllib.parse import quote
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from PIL import Image, ImageOps
@@ -16,10 +17,9 @@ from reportlab.lib import colors
 from pydantic import BaseModel, Field
 ROOT=Path(__file__).resolve().parent
 load_dotenv(ROOT/'.env')
-UPLOAD=ROOT/'uploads'; UPLOAD.mkdir(exist_ok=True)
 THEMES=['Doraemon','Shinchan','Harry Potter','Scooby-Doo','Pokémon','Ben 10']
 FIELDS=['full_name','department','roll_no','register_no','dob','phone','email','address','aadhaar','pan','bio']
-LIMIT=10*1024*1024
+LIMIT=4*1024*1024  # Vercel rejects requests over 4.5 MB
 Image.MAX_IMAGE_PIXELS=25_000_000
 class Row(dict):
     def __getitem__(self,k):
@@ -38,7 +38,7 @@ class Conn:
             if part.strip(): self.raw.execute(part)
 @contextmanager
 def db():
-    with psycopg.connect(os.environ['DATABASE_URL'],row_factory=row_factory) as raw:
+    with psycopg.connect(os.environ['DATABASE_URL'],row_factory=row_factory,prepare_threshold=None) as raw:
         yield Conn(raw)
 def digest(code,salt): return hashlib.scrypt(code.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
 def seed(reset=False):
@@ -47,7 +47,10 @@ def seed(reset=False):
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, member INTEGER REFERENCES members(id), expires DOUBLE PRECISION);
         CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY, count INTEGER, until DOUBLE PRECISION);
         CREATE TABLE IF NOT EXISTS items(id SERIAL PRIMARY KEY, member INTEGER REFERENCES members(id), section INTEGER, title TEXT, description TEXT, day TEXT);
-        CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, item INTEGER REFERENCES items(id) ON DELETE CASCADE, name TEXT, path TEXT, mime TEXT, private INTEGER);''')
+        CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, item INTEGER REFERENCES items(id) ON DELETE CASCADE, name TEXT, path TEXT, mime TEXT, private INTEGER);
+        CREATE TABLE IF NOT EXISTS blobs(path TEXT PRIMARY KEY, data BYTEA NOT NULL);''')
+        # Block Supabase's public Data API; this backend connects as the table owner.
+        for t in ('members','sessions','attempts','items','files','blobs'): c.execute(f'ALTER TABLE {t} ENABLE ROW LEVEL SECURITY')
         if c.execute('SELECT count(*) FROM members').fetchone()[0]==6 and not reset: return
         codes=os.getenv('MEMBER_CODES','').split(',')
         if len(codes)!=6 or len(set(codes))!=6 or any(len(x)<10 or len(x)>128 for x in codes): raise RuntimeError('Set six distinct MEMBER_CODES in .env (10–128 characters each)')
@@ -77,7 +80,7 @@ def item(c,i):
 class Login(BaseModel): code:str=Field(max_length=128)
 @app.post('/api/login')
 def login(body:Login,request:Request):
-    ip=request.client.host; now=time.time()
+    ip=(request.headers.get('x-real-ip') if os.getenv('VERCEL') else None) or request.client.host; now=time.time()
     with db() as c:
         c.execute('BEGIN IMMEDIATE'); a=c.execute('SELECT * FROM attempts WHERE ip=?',(ip,)).fetchone()
         if a and a['until']>now and a['count']>=5: raise HTTPException(429,'Too many attempts. Try again in 15 minutes.')
@@ -125,7 +128,7 @@ def update(mid:int,p:Profile,me=Depends(auth)):
     return {'ok':True}
 async def checked(file,photo=False):
     raw=await file.read(LIMIT+1)
-    if len(raw)>LIMIT: raise HTTPException(413,'Maximum file size is 10 MB')
+    if len(raw)>LIMIT: raise HTTPException(413,'Maximum file size is 4 MB')
     ext=Path(file.filename or '').suffix.lower()
     try:
         if ext in ('.jpg','.jpeg','.png'):
@@ -141,10 +144,16 @@ async def checked(file,photo=False):
     except Exception: pass
     raise HTTPException(422,'Invalid or unsupported file')
 def save(mid,raw,ext):
-    folder=UPLOAD/str(mid); folder.mkdir(exist_ok=True); path=folder/(uuid.uuid4().hex+ext); path.write_bytes(raw); return path.relative_to(ROOT).as_posix()
-def fpath(p): return ROOT/str(p).replace('\\','/')
+    path=f'uploads/{mid}/{uuid.uuid4().hex}{ext}'
+    with db() as c: c.execute('INSERT INTO blobs VALUES(?,?)',(path,raw))
+    return path
+def load(path):
+    if not path: return None
+    with db() as c: r=c.execute('SELECT data FROM blobs WHERE path=?',(path,)).fetchone()
+    return bytes(r['data']) if r else None
 def remove(path):
-    if path: fpath(path).unlink(missing_ok=True)
+    if path:
+        with db() as c: c.execute('DELETE FROM blobs WHERE path=?',(path,))
 @app.post('/api/members/{mid}/photo')
 async def photo(mid:int,file:UploadFile=File(...),me=Depends(auth)):
     owner(mid,me); raw,ext,_=await checked(file,True)
@@ -155,8 +164,9 @@ async def photo(mid:int,file:UploadFile=File(...),me=Depends(auth)):
 def get_photo(mid:int,me=Depends(auth)):
     with db() as c: path=member(c,mid)['photo']
     if not path: raise HTTPException(404,'No photo')
-    if not fpath(path).exists(): raise HTTPException(404,'No photo')
-    return FileResponse(fpath(path),media_type='image/jpeg',headers={'Cache-Control':'private, no-store'})
+    data=load(path)
+    if data is None: raise HTTPException(404,'No photo')
+    return Response(data,media_type='image/jpeg',headers={'Cache-Control':'private, no-store'})
 class Item(BaseModel): section:int=Field(ge=1,le=3); title:str=Field(min_length=1,max_length=200); description:str=Field(default='',max_length=4000); day:date|None=None
 @app.post('/api/members/{mid}/items')
 def add_item(mid:int,p:Item,me=Depends(auth)):
@@ -190,8 +200,9 @@ def download(fid:str,me=Depends(auth)):
     with db() as c:
         r=file_row(c,fid)
         if r['private'] and me!=r['member'] and not json.loads(member(c,r['member'])['profile'])['reveal_ids']: raise HTTPException(403,'Private document')
-    if not fpath(r['path']).exists(): raise HTTPException(404,'File is no longer stored on the server')
-    return FileResponse(fpath(r['path']),filename=r['name'],media_type=r['mime'],headers={'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
+    data=load(r['path'])
+    if data is None: raise HTTPException(404,'File is no longer stored on the server')
+    return Response(data,media_type=r['mime'],headers={'Content-Disposition':"attachment; filename*=UTF-8''"+quote(r['name']),'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
 @app.delete('/api/files/{fid}')
 def delete_file(fid:str,me=Depends(auth)):
     with db() as c:
@@ -206,9 +217,9 @@ def resume(mid:int,include_ids:bool=False,me=Depends(auth)):
     def para(t,style='Normal'): return Paragraph(escape(str(t)).replace('\n','<br/>'),styles[style])
     header=[para(p['full_name'],'Title'),para(p['department']),para(' | '.join(x for x in [p['email'],p['phone']] if x)),para(p['address'])]
     story=[]
-    photo_file=fpath(r['photo']) if r['photo'] else None
-    if photo_file and photo_file.exists():
-        im=PDFImage(str(photo_file)); im._restrictSize(75,75); story.append(Table([[header,im]],colWidths=[410,85]))
+    photo_data=load(r['photo'])
+    if photo_data:
+        im=PDFImage(io.BytesIO(photo_data)); im._restrictSize(75,75); story.append(Table([[header,im]],colWidths=[410,85]))
     else: story.extend(header)
     def section(title,lines):
         story.append(Spacer(1,12)); story.append(para(title,'Heading2')); story.extend(lines or [para('Not provided')])
@@ -230,6 +241,8 @@ def init2():
     with db() as c: c.executescript('''CREATE TABLE IF NOT EXISTS messages(id SERIAL PRIMARY KEY,sender INTEGER,recipient INTEGER,body TEXT,ts DOUBLE PRECISION);
 CREATE TABLE IF NOT EXISTS announcements(id SERIAL PRIMARY KEY,author INTEGER,title TEXT,body TEXT,pinned INTEGER,ts DOUBLE PRECISION);
 CREATE TABLE IF NOT EXISTS works(id SERIAL PRIMARY KEY,title TEXT,description TEXT,assignee INTEGER,creator INTEGER,status TEXT,due TEXT,ts DOUBLE PRECISION);''')
+    with db() as c:
+        for t in ('messages','announcements','works'): c.execute(f'ALTER TABLE {t} ENABLE ROW LEVEL SECURITY')
 @app.on_event('startup')
 def startup2(): init2()
 def nm(c,i):
