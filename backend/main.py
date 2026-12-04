@@ -141,9 +141,10 @@ async def checked(file,photo=False):
     except Exception: pass
     raise HTTPException(422,'Invalid or unsupported file')
 def save(mid,raw,ext):
-    folder=UPLOAD/str(mid); folder.mkdir(exist_ok=True); path=folder/(uuid.uuid4().hex+ext); path.write_bytes(raw); return str(path.relative_to(ROOT))
+    folder=UPLOAD/str(mid); folder.mkdir(exist_ok=True); path=folder/(uuid.uuid4().hex+ext); path.write_bytes(raw); return path.relative_to(ROOT).as_posix()
+def fpath(p): return ROOT/str(p).replace('\\','/')
 def remove(path):
-    if path: (ROOT/path).unlink(missing_ok=True)
+    if path: fpath(path).unlink(missing_ok=True)
 @app.post('/api/members/{mid}/photo')
 async def photo(mid:int,file:UploadFile=File(...),me=Depends(auth)):
     owner(mid,me); raw,ext,_=await checked(file,True)
@@ -154,7 +155,8 @@ async def photo(mid:int,file:UploadFile=File(...),me=Depends(auth)):
 def get_photo(mid:int,me=Depends(auth)):
     with db() as c: path=member(c,mid)['photo']
     if not path: raise HTTPException(404,'No photo')
-    return FileResponse(ROOT/path,media_type='image/jpeg',headers={'Cache-Control':'private, no-store'})
+    if not fpath(path).exists(): raise HTTPException(404,'No photo')
+    return FileResponse(fpath(path),media_type='image/jpeg',headers={'Cache-Control':'private, no-store'})
 class Item(BaseModel): section:int=Field(ge=1,le=3); title:str=Field(min_length=1,max_length=200); description:str=Field(default='',max_length=4000); day:date|None=None
 @app.post('/api/members/{mid}/items')
 def add_item(mid:int,p:Item,me=Depends(auth)):
@@ -188,7 +190,8 @@ def download(fid:str,me=Depends(auth)):
     with db() as c:
         r=file_row(c,fid)
         if r['private'] and me!=r['member'] and not json.loads(member(c,r['member'])['profile'])['reveal_ids']: raise HTTPException(403,'Private document')
-    return FileResponse(ROOT/r['path'],filename=r['name'],media_type=r['mime'],headers={'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
+    if not fpath(r['path']).exists(): raise HTTPException(404,'File is no longer stored on the server')
+    return FileResponse(fpath(r['path']),filename=r['name'],media_type=r['mime'],headers={'X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'})
 @app.delete('/api/files/{fid}')
 def delete_file(fid:str,me=Depends(auth)):
     with db() as c:
@@ -203,8 +206,9 @@ def resume(mid:int,include_ids:bool=False,me=Depends(auth)):
     def para(t,style='Normal'): return Paragraph(escape(str(t)).replace('\n','<br/>'),styles[style])
     header=[para(p['full_name'],'Title'),para(p['department']),para(' | '.join(x for x in [p['email'],p['phone']] if x)),para(p['address'])]
     story=[]
-    if r['photo']:
-        im=PDFImage(str(ROOT/r['photo'])); im._restrictSize(75,75); story.append(Table([[header,im]],colWidths=[410,85]))
+    photo_file=fpath(r['photo']) if r['photo'] else None
+    if photo_file and photo_file.exists():
+        im=PDFImage(str(photo_file)); im._restrictSize(75,75); story.append(Table([[header,im]],colWidths=[410,85]))
     else: story.extend(header)
     def section(title,lines):
         story.append(Spacer(1,12)); story.append(para(title,'Heading2')); story.extend(lines or [para('Not provided')])
