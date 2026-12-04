@@ -1,4 +1,4 @@
-import os, sqlite3, json, secrets, hashlib, hmac, time, re, io, uuid, warnings
+import psycopg, os, sqlite3, json, secrets, hashlib, hmac, time, re, io, uuid, warnings
 from pathlib import Path
 from datetime import date
 from contextlib import contextmanager
@@ -21,20 +21,32 @@ THEMES=['Doraemon','Shinchan','Harry Potter','Scooby-Doo','Pokémon','Ben 10']
 FIELDS=['full_name','department','roll_no','register_no','dob','phone','email','address','aadhaar','pan','bio']
 LIMIT=10*1024*1024
 Image.MAX_IMAGE_PIXELS=25_000_000
+class Row(dict):
+    def __getitem__(self,k):
+        return list(self.values())[k] if isinstance(k,int) else super().__getitem__(k)
+def row_factory(cur):
+    if cur.description is None: return lambda vals: vals
+    cols=[d.name for d in cur.description]
+    return lambda vals: Row(zip(cols,vals))
+class Conn:
+    def __init__(self,raw): self.raw=raw
+    def execute(self,sql,params=()):
+        if sql.strip().upper().startswith('BEGIN'): return self.raw.execute('SELECT pg_advisory_xact_lock(7)')
+        return self.raw.execute(sql.replace('%','%%').replace('?','%s'),params)
+    def executescript(self,script):
+        for part in script.split(';'):
+            if part.strip(): self.raw.execute(part)
 @contextmanager
 def db():
-    c=sqlite3.connect(ROOT/'portal.sqlite3'); c.row_factory=sqlite3.Row
-    c.execute('PRAGMA foreign_keys=ON')
-    try:
-        with c: yield c
-    finally: c.close()
+    with psycopg.connect(os.environ['DATABASE_URL'],row_factory=row_factory) as raw:
+        yield Conn(raw)
 def digest(code,salt): return hashlib.scrypt(code.encode(),salt=bytes.fromhex(salt),n=16384,r=8,p=1).hex()
 def seed(reset=False):
     with db() as c:
         c.executescript('''CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, theme TEXT, salt TEXT, hash TEXT, profile TEXT, photo TEXT);
-        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, member INTEGER REFERENCES members(id), expires REAL);
-        CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY, count INTEGER, until REAL);
-        CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, member INTEGER REFERENCES members(id), section INTEGER, title TEXT, description TEXT, day TEXT);
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, member INTEGER REFERENCES members(id), expires DOUBLE PRECISION);
+        CREATE TABLE IF NOT EXISTS attempts(ip TEXT PRIMARY KEY, count INTEGER, until DOUBLE PRECISION);
+        CREATE TABLE IF NOT EXISTS items(id SERIAL PRIMARY KEY, member INTEGER REFERENCES members(id), section INTEGER, title TEXT, description TEXT, day TEXT);
         CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, item INTEGER REFERENCES items(id) ON DELETE CASCADE, name TEXT, path TEXT, mime TEXT, private INTEGER);''')
         if c.execute('SELECT count(*) FROM members').fetchone()[0]==6 and not reset: return
         codes=os.getenv('MEMBER_CODES','').split(',')
@@ -75,7 +87,7 @@ def login(body:Login,request:Request):
         if match:
             t=secrets.token_urlsafe(32); c.execute('DELETE FROM attempts WHERE ip=?',(ip,)); c.execute('DELETE FROM sessions WHERE expires<?',(now,)); c.execute('INSERT INTO sessions VALUES(?,?,?)',(token_hash(t),match,now+86400)); return {'token':t,'member':match}
         count=a['count']+1 if a and a['until']>now else 1
-        c.execute('INSERT OR REPLACE INTO attempts VALUES(?,?,?)',(ip,count,a['until'] if count>1 else now+900))
+        c.execute('INSERT INTO attempts VALUES(?,?,?) ON CONFLICT(ip) DO UPDATE SET count=excluded.count,until=excluded.until',(ip,count,a['until'] if count>1 else now+900))
     raise HTTPException(401,'Invalid access code')
 @app.post('/api/logout')
 def logout(authorization:str=Header(default='')):
@@ -147,7 +159,7 @@ class Item(BaseModel): section:int=Field(ge=1,le=3); title:str=Field(min_length=
 @app.post('/api/members/{mid}/items')
 def add_item(mid:int,p:Item,me=Depends(auth)):
     owner(mid,me)
-    with db() as c: i=c.execute('INSERT INTO items(member,section,title,description,day) VALUES(?,?,?,?,?)',(mid,p.section,p.title,p.description,str(p.day or ''))).lastrowid
+    with db() as c: i=c.execute('INSERT INTO items(member,section,title,description,day) VALUES(?,?,?,?,?) RETURNING id',(mid,p.section,p.title,p.description,str(p.day or ''))).fetchone()['id']
     return {'id':i}
 @app.put('/api/items/{iid}')
 def edit_item(iid:int,p:Item,me=Depends(auth)):
@@ -211,9 +223,9 @@ def resume(mid:int,include_ids:bool=False,me=Depends(auth)):
 # ===== Messaging, announcements, team works, settings =====
 from fastapi import Query
 def init2():
-    with db() as c: c.executescript('''CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,sender INTEGER,recipient INTEGER,body TEXT,ts REAL);
-CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY,author INTEGER,title TEXT,body TEXT,pinned INTEGER,ts REAL);
-CREATE TABLE IF NOT EXISTS works(id INTEGER PRIMARY KEY,title TEXT,description TEXT,assignee INTEGER,creator INTEGER,status TEXT,due TEXT,ts REAL);''')
+    with db() as c: c.executescript('''CREATE TABLE IF NOT EXISTS messages(id SERIAL PRIMARY KEY,sender INTEGER,recipient INTEGER,body TEXT,ts DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS announcements(id SERIAL PRIMARY KEY,author INTEGER,title TEXT,body TEXT,pinned INTEGER,ts DOUBLE PRECISION);
+CREATE TABLE IF NOT EXISTS works(id SERIAL PRIMARY KEY,title TEXT,description TEXT,assignee INTEGER,creator INTEGER,status TEXT,due TEXT,ts DOUBLE PRECISION);''')
 @app.on_event('startup')
 def startup2(): init2()
 def nm(c,i):

@@ -5,3 +5,4 @@ python-dotenv>=1
 Pillow>=10
 reportlab>=4
 pypdf>=5
+psycopg[binary]>=3.2
