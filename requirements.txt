@@ -1,0 +1,9 @@
+fastapi==0.115.12
+uvicorn
+python-multipart
+psycopg[binary]
+python-dotenv
+pillow
+pypdf
+reportlab
+pydantic
