@@ -2,7 +2,7 @@
 @tailwind base;@tailwind components;@tailwind utilities;
 :root{--gold:#e8c46a;--lx:50vw;--ly:30vh;font-family:Inter,system-ui,sans-serif;color:#eef0ff;background:#04051a;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;overflow-x:hidden;background:#000}
-.theme1{--accent:#ff5a4d;--deep:#4a0d12;--art:url(/themes/g1.jpg);--pos:center 18%}.theme2{--accent:#3ddc84;--deep:#08341f;--art:url(/themes/g2.jpg);--pos:center 22%}.theme3{--accent:#5aa2ff;--deep:#0b2350;--art:url(/themes/g3.jpg);--pos:center 30%}.theme4{--accent:#ffcf3a;--deep:#4a3508;--art:url(/themes/g4.jpg);--pos:center 30%}.theme5{--accent:#ff8a3d;--deep:#4a1c07;--art:url(/themes/g5.jpg);--pos:center 25%}.theme6{--accent:#b58cff;--deep:#2a1a55;--art:url(/themes/g6.jpg);--pos:center 35%}
+.theme1{--accent:#ff5a4d;--deep:#4a0d12;--art:none;--pos:center 18%}.theme2{--accent:#3ddc84;--deep:#08341f;--art:none;--pos:center 22%}.theme3{--accent:#5aa2ff;--deep:#0b2350;--art:none;--pos:center 30%}.theme4{--accent:#ffcf3a;--deep:#4a3508;--art:none;--pos:center 30%}.theme5{--accent:#ff8a3d;--deep:#4a1c07;--art:none;--pos:center 25%}.theme6{--accent:#b58cff;--deep:#2a1a55;--art:none;--pos:center 35%}
 nav,main,footer{position:relative;z-index:1}
 /* galaxy */
 .galaxy{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
@@ -378,8 +378,7 @@ body[data-sky=off] .glow-field,body[data-sky=off] .beam{display:none}
    dark castle + mist backdrop, thin gold frame, serif type, gold-edged bubbles
    everything is scoped to .hl / .hl-bg / body[data-view=chat]
    ===================================================================== */
-.hl-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse 90% 55% at 50% 0%,#2a210f66,transparent 72%),linear-gradient(#050406,#08070a 55%,#030203)}
-.hl-bg::before{content:"";position:absolute;inset:0 0 auto 0;height:clamp(200px,26vw,360px);background:url(/themes/messaging-castle.jpg) 50% 0/auto 100% no-repeat #07060a;-webkit-mask-image:linear-gradient(#000 48%,transparent);mask-image:linear-gradient(#000 48%,transparent);filter:brightness(1.35) contrast(1.08) saturate(1.1);animation:hlIn 2s ease-out both}
+.hl-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#000}
 .hl-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 50% 24%,transparent 45%,#030203d9 100%)}
 .hl-fog{position:absolute;left:-25%;width:150%;top:clamp(110px,15vw,230px);height:340px;opacity:.7;z-index:1;background:radial-gradient(ellipse 26% 42% at 18% 50%,#b9a36a30,transparent 70%),radial-gradient(ellipse 30% 36% at 58% 56%,#9a8a6026,transparent 70%),radial-gradient(ellipse 22% 40% at 88% 46%,#b9a36a24,transparent 70%);animation:hlFog 46s ease-in-out infinite alternate}
 .hl-fog.f2{top:clamp(190px,24vw,340px);height:300px;opacity:.5;animation-duration:64s;animation-direction:alternate-reverse}
@@ -437,8 +436,7 @@ body[data-view=chat] .brand span{-webkit-text-fill-color:#a99668}
    status is encoded by the tie stripe on each card's left edge
    scoped to .wk / .ph-bg / body[data-view=works]
    ===================================================================== */
-.ph-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(#0a0504,#0d0705 50%,#050302)}
-.ph-bg::before{content:"";position:absolute;inset:0 0 auto 0;height:clamp(220px,30vw,400px);background:url(/themes/works-fire.jpg) 50% 0/cover #1a0a04;filter:brightness(.6) saturate(1.1) contrast(1.1);-webkit-mask-image:linear-gradient(#000 30%,transparent);mask-image:linear-gradient(#000 30%,transparent);animation:phIn 1.6s ease-out both}
+.ph-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#000}
 .ph-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 18%,transparent 40%,#050302e0 100%)}
 .ph-glow{position:absolute;left:0;right:0;top:0;height:clamp(220px,30vw,400px);z-index:1;mix-blend-mode:screen;background:radial-gradient(ellipse 30% 70% at 10% 18%,#ff8a2a55,transparent 70%),radial-gradient(ellipse 28% 60% at 92% 16%,#ff6a1a40,transparent 70%);animation:phFlicker 5s ease-in-out infinite alternate}
 .ph-ember{position:absolute;z-index:2;bottom:-6px;width:var(--s);height:var(--s);border-radius:50%;background:#ffb347;box-shadow:0 0 8px #ff8a2a,0 0 16px #ff4a1a88;opacity:0;animation:phRise var(--t) ease-in infinite var(--d)}
@@ -501,8 +499,7 @@ body[data-view=works] .brand span{-webkit-text-fill-color:#b8977a}
    night castle, glowing teal hairlines, shield crests, chevron "pinned" tab
    scoped to .nw / .mo-bg / body[data-view=news]
    ===================================================================== */
-.mo-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:linear-gradient(#030a0d,#05100f 55%,#020607)}
-.mo-bg::before{content:"";position:absolute;inset:0 0 auto 0;height:clamp(240px,34vw,440px);background:url(/themes/news-castle.jpg) 50% 0/cover #04121a;-webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent);animation:phIn 1.6s ease-out both}
+.mo-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#000}
 .mo-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 85% 70% at 50% 20%,transparent 45%,#020607e6 100%)}
 .mo-moon{position:absolute;left:0;right:0;top:0;height:clamp(240px,34vw,440px);z-index:1;mix-blend-mode:screen;background:radial-gradient(ellipse 14% 26% at 55% 26%,#9ff5ff66,transparent 70%);animation:moBreath 7s ease-in-out infinite alternate}
 @keyframes moBreath{from{opacity:.45}to{opacity:1}}
@@ -566,17 +563,17 @@ body[data-view=settings] .brand span{-webkit-text-fill-color:#8a90b0}
 .pane.st{max-width:940px;margin:0 auto;color-scheme:dark}
 .st-head{margin:0 0 26px;text-align:center}
 .st-hex{display:block;width:132px;height:150px;margin:0 auto 10px;filter:drop-shadow(0 0 10px #6f8bff55);animation:stGlow 5s ease-in-out infinite alternate}
-.st-hex::before{content:"";display:block;width:100%;height:100%;background:url(/themes/house-hex.jpg) center/cover;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.st-hex::before{content:"";display:block;width:100%;height:100%;background:linear-gradient(135deg,#2a2a2a,#0a0a0a);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 @keyframes stGlow{to{filter:drop-shadow(0 0 26px #8fa6ffcc)}}
 .pane.st h1{margin:0 -.14em 0 0;font-family:Cinzel,Georgia,serif;font-weight:700;font-size:clamp(32px,8vw,50px);letter-spacing:.14em;line-height:1.1;background:linear-gradient(180deg,#fff 0%,#d3dcf5 45%,#7f8bb0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 12px #000)}
 
 .st-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .st-sly,.st-gry{grid-column:1/-1}
 
-.st-gry{--art:url(/themes/house-gry.jpg);--h1:#c4301c;--h2:#6e120d;--hb:#e8b24a;--ht:#ffe9c2;--hg:#e0451f;--hc:#ffd9a0}
-.st-sly{--art:url(/themes/house-sly.jpg);--h1:#2fa86a;--h2:#0f4a31;--hb:#c9d3d0;--ht:#eafff3;--hg:#2fa86a;--hc:#d3f5e3}
-.st-huff{--art:url(/themes/house-huff.jpg);--h1:#f0c230;--h2:#b8860b;--hb:#1a1405;--ht:#1a1405;--hg:#f0c230;--hc:#ffe48a}
-.st-rav{--art:url(/themes/house-rav.jpg);--h1:#3b9ee0;--h2:#1b4f8a;--hb:#c28a4a;--ht:#eaf6ff;--hg:#3b9ee0;--hc:#bfe3ff}
+.st-gry{--art:none;--h1:#c4301c;--h2:#6e120d;--hb:#e8b24a;--ht:#ffe9c2;--hg:#e0451f;--hc:#ffd9a0}
+.st-sly{--art:none;--h1:#2fa86a;--h2:#0f4a31;--hb:#c9d3d0;--ht:#eafff3;--hg:#2fa86a;--hc:#d3f5e3}
+.st-huff{--art:none;--h1:#f0c230;--h2:#b8860b;--hb:#1a1405;--ht:#1a1405;--hg:#f0c230;--hc:#ffe48a}
+.st-rav{--art:none;--h1:#3b9ee0;--h2:#1b4f8a;--hb:#c28a4a;--ht:#eaf6ff;--hg:#3b9ee0;--hc:#bfe3ff}
 
 .st .st-p{display:grid;grid-template-columns:210px 1fr;margin:0;padding:0;overflow:hidden;border-radius:18px;background:#0c0a11;backdrop-filter:none;animation:none;border:1px solid color-mix(in srgb,var(--hg) 45%,transparent);box-shadow:0 18px 50px #000a,0 0 34px color-mix(in srgb,var(--hg) 14%,transparent)}
 .st .st-rav,.st .st-huff{grid-template-columns:182px 1fr}

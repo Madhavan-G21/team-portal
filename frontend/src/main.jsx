@@ -43,20 +43,20 @@ function TeamSlider({list,me,open}){
   </>
 }
 function SlideCard({m,o,a,hid,on,mine,drag,onPick}){
-  const src=usePhotoSrc(m.id,m.photo),ref=useRef(null),tIdx=m.id-1,name=m.name||'';
+  const ref=useRef(null),tIdx=m.id-1,name=m.name||'';
   const move=e=>{if(!on||!ref.current)return;const r=ref.current.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,s=ref.current.style;s.setProperty('--mx',x*100+'%');s.setProperty('--my',y*100+'%');s.setProperty('--px',((.5-x)*22).toFixed(1)+'px');s.setProperty('--py',((.5-y)*22).toFixed(1)+'px');s.setProperty('--ry',((x-.5)*16).toFixed(1)+'deg');s.setProperty('--rx',((.5-y)*12).toFixed(1)+'deg')};
   const rest=()=>{const s=ref.current?.style;if(!s)return;s.setProperty('--ry','0deg');s.setProperty('--rx','0deg');s.setProperty('--px','0px');s.setProperty('--py','0px')};
   let k=0;const words=name.split(/\s+/).filter(Boolean).map((w,wi)=><React.Fragment key={wi}>{wi>0&&' '}<span className="w">{[...w].map(c=><span className="c" key={k} style={{'--k':k++}}>{c}</span>)}</span></React.Fragment>);
   return <div className={`sl-card theme${m.id} an${m.id}${on?' on':''}${hid?' hid':''}`} data-a={a} style={{'--o':o,'--a':a}} role="button" tabIndex={hid?-1:0} aria-hidden={hid} aria-label={`${name}, ${themes[tIdx]} - ${on?(mine?'open your profile':'open profile'):'bring to front'}`} onClick={()=>{if(!drag.current.moved)onPick()}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick()}}}>
     <div className="sl-float"><div className="sl-in" ref={ref} onPointerMove={move} onPointerLeave={rest}>
-      <div className="sl-bg"><div className="sl-img" style={{backgroundImage:src?`url(${src})`:`url(/animals/${m.id}.jpg),var(--art)`}}/></div><div className="sl-shade"/><i className="fx glow"/><div className="sl-sp" aria-hidden="true">{sparks.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
+      <div className="sl-bg"><div className="sl-img" style={{backgroundImage:`url(/animals/${m.id}.jpg)`}}/></div><div className="sl-shade"/><i className="fx glow"/><div className="sl-sp" aria-hidden="true">{sparks.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
       <div className="sl-body">
         <span className="sl-mark">✦</span>
         <h3 className="sl-name">{words}</h3>
         <div className="sl-sub">{themes[tIdx]}{mine?' · You':''}</div>
         <p className="sl-desc">{blurbs[tIdx]}</p>
         <div className="sl-emb">
-          <span className="sl-mini a" aria-hidden="true">{src?<img className="avatar" src={src} alt=""/>:<Animal id={m.id}/>}</span>
+          <span className="sl-mini a" aria-hidden="true"><Animal id={m.id}/></span>
           
           <span className="sl-mini b" aria-hidden="true"><Animal id={m.id} flip/></span>
           <span className="sl-cta">{mine?'Your profile':'View profile'} ✦</span>
