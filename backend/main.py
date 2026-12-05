@@ -118,10 +118,13 @@ def ensure_ready():
     with _lock:
         if _ready:
             return
-        seed()
-        init2()
+        with db() as c:
+            have = c.execute("SELECT to_regclass('public.members') IS NOT NULL AND to_regclass('public.works') IS NOT NULL").fetchone()[0]
+            done = have and c.execute('SELECT count(*) FROM members').fetchone()[0] == 6
+        if not done:
+            seed()
+            init2()
         _ready = True
-
 
 # ---------- app ----------
 app = FastAPI(title='Six | Team portal')
