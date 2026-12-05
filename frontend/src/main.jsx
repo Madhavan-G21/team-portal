@@ -30,7 +30,6 @@ function TeamSlider({list,me,open}){
   const act=list[cur];
   return <>
     <section className={`slider theme${act.id}${hold?' hold':''}`} style={{'--ac':['#b58cff','#2ec8ff','#ffd24a','#ff8a2a','#ff9a7a','#bfe9ff'][act.id-1]||'#e8c46a'}} aria-roledescription="carousel" aria-label="Team members" onPointerDown={down} onPointerUp={up} onPointerCancel={()=>{drag.current.x=null}} onPointerEnter={()=>setHold(true)} onPointerLeave={()=>{setHold(false);drag.current.x=null}} onFocus={()=>setHold(true)} onBlur={()=>setHold(false)}>
-      <div className="sl-stars" aria-hidden="true">{stars.map((s,i)=><i key={i} style={{'--x':s.x+'%','--y':s.y+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s'}}/>)}</div>
       <b className="sl-ghost" key={act.id} aria-hidden="true">0{act.id}</b>
       {list.map((m,i)=>{let o=((i-cur)%n+n)%n;if(o>n/2)o-=n;const a=Math.abs(o),hid=a>2,oo=hid?Math.sign(o||1)*3:o;return <SlideCard key={m.id} m={m} o={oo} a={hid?3:a} hid={hid} on={o===0} mine={m.id===me} drag={drag} onPick={()=>o===0?open(m.id):to(i)}/>})}
     </section>
@@ -50,7 +49,7 @@ function SlideCard({m,o,a,hid,on,mine,drag,onPick}){
   let k=0;const words=name.split(/\s+/).filter(Boolean).map((w,wi)=><React.Fragment key={wi}>{wi>0&&' '}<span className="w">{[...w].map(c=><span className="c" key={k} style={{'--k':k++}}>{c}</span>)}</span></React.Fragment>);
   return <div className={`sl-card theme${m.id} an${m.id}${on?' on':''}${hid?' hid':''}`} data-a={a} style={{'--o':o,'--a':a}} role="button" tabIndex={hid?-1:0} aria-hidden={hid} aria-label={`${name}, ${themes[tIdx]} - ${on?(mine?'open your profile':'open profile'):'bring to front'}`} onClick={()=>{if(!drag.current.moved)onPick()}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPick()}}}>
     <div className="sl-float"><div className="sl-in" ref={ref} onPointerMove={move} onPointerLeave={rest}>
-      <div className="sl-bg"><div className="sl-img" style={{backgroundImage:`url(/animals/${m.id}.jpg),var(--art)`}}/></div><div className="sl-shade"/><i className="fx glow"/><i className="fx mist"/><i className="fx flash"/><div className="sl-sp" aria-hidden="true">{sparks.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
+      <div className="sl-bg"><div className="sl-img" style={{backgroundImage:src?`url(${src})`:`url(/animals/${m.id}.jpg),var(--art)`}}/></div><div className="sl-shade"/><i className="fx glow"/><div className="sl-sp" aria-hidden="true">{sparks.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
       <div className="sl-body">
         <span className="sl-mark">✦</span>
         <h3 className="sl-name">{words}</h3>
@@ -100,7 +99,7 @@ function Cine({id,data,list,own,tab,setTab,back,pick,include,setInclude,edit,onE
       </div>
       <div className="cine-poster"><i className="cp-glow"/><i className="cp-rays"/><i className="cp-ring"/><i className="cp-ring r2"/>
         <div className="cp-sp" aria-hidden="true">{glowSp.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
-        <div className="cp-in"><PosterFaces key={pv} id={id} exists={data.photo}/><div className="cp-shade"/><i className="fx glow"/><i className="fx flash"/><i className="cp-sheen"/><div className="cp-cap"><small>{themes[id-1]}</small><span>0{id}</span></div></div>
+        <div className="cp-in"><PosterFaces key={pv} id={id} exists={data.photo}/><div className="cp-shade"/><i className="fx glow"/><i className="cp-sheen"/><div className="cp-cap"><small>{themes[id-1]}</small><span>0{id}</span></div></div>
         
       </div>
     </div>
