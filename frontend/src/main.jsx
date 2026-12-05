@@ -68,15 +68,8 @@ function SlideCard({m,o,a,hid,on,mine,drag,onPick}){
 }
 function Clock(){const [t,S]=useState(new Date());useEffect(()=>{const i=setInterval(()=>S(new Date()),15000);return()=>clearInterval(i)},[]);return <span className="clock"><svg className="wifi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.6a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.4" r="1.3"/></svg>{t.toLocaleDateString([],{month:'short',day:'numeric'})}<b>{t.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false})}</b></span>}
 const tabNames=['Overview',...sections],glowSp=Array.from({length:14},(_,i)=>({x:(i*41+6)%100,s:2+i%3,d:(i*.7)%6,t:4+(i*1.1)%4,dx:(i%2?1:-1)*(10+i*5)}));
-function PosterFaces({id,exists}){
-  const src=usePhotoSrc(id,exists),[ph,setPh]=useState(0),go=p=>setPh(p);
-  useEffect(()=>{if(!src)return;const t=setTimeout(()=>go(ph?0:1),5600);return()=>clearTimeout(t)},[ph,!!src]);
-  const mem=!!src&&ph===0;
-  return <>
-    <div className={`cp-l ani ${mem?'hide':'show'}`} style={{backgroundImage:`url(/animals/${id}.jpg),var(--art)`}}/>
-    {src&&<div className={`cp-l mem ${mem?'show':'hide'}`} style={{backgroundImage:`url(${src})`}}/>}
-    {src&&<div className="cp-dots"><button aria-label="Show member photo" className={mem?'on':''} onClick={()=>!mem&&go(0)}/><button aria-label="Show animal" className={mem?'':'on'} onClick={()=>mem&&go(1)}/></div>}
-  </>
+function PosterFaces({id}){
+  return <div className="cp-l ani show" style={{backgroundImage:`url(/animals/${id}.jpg)`}}/>
 }
 function Cine({id,data,list,own,tab,setTab,back,pick,include,setInclude,edit,onEdit,onDownload,pv}){
   const pr=data.profile,ref=useRef(null),strip=useRef(null),done=Object.keys(fields).filter(k=>String(pr[k]||'').trim()).length,strength=Math.min(10,(done/Object.keys(fields).length*7+Math.min(data.items.length,6)/6*3)),pct=strength/10*100,count=n=>data.items.filter(x=>x.section===n).length;
@@ -99,7 +92,7 @@ function Cine({id,data,list,own,tab,setTab,back,pick,include,setInclude,edit,onE
       </div>
       <div className="cine-poster"><i className="cp-glow"/><i className="cp-rays"/><i className="cp-ring"/><i className="cp-ring r2"/>
         <div className="cp-sp" aria-hidden="true">{glowSp.map((s,i)=><i key={i} style={{'--x':s.x+'%','--s':s.s+'px','--d':s.d+'s','--t':s.t+'s','--dx':s.dx+'px'}}/>)}</div>
-        <div className="cp-in"><PosterFaces key={pv} id={id} exists={data.photo}/><div className="cp-shade"/><i className="fx glow"/><i className="cp-sheen"/><div className="cp-cap"><small>{themes[id-1]}</small><span>0{id}</span></div></div>
+        <div className="cp-in"><PosterFaces id={id}/><div className="cp-shade"/><i className="fx glow"/><i className="cp-sheen"/><div className="cp-cap"><small>{themes[id-1]}</small><span>0{id}</span></div></div>
         
       </div>
     </div>
